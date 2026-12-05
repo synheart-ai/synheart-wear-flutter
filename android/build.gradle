@@ -132,7 +132,7 @@ dependencies {
         // net.sqlcipher.*). Without this the :ghProcess crashes.
         // 4.10.0 is the first release that ships 16 KB ELF-aligned native
         // libs (required by Play Store from Nov 2025 for Android 15+ devices).
-        implementation 'net.zetetic:sqlcipher-android:4.20.0'
+        implementation 'net.zetetic:sqlcipher-android:4.21.0'
         implementation 'androidx.sqlite:sqlite:2.4.0'
 
         // Garmin Health SDK uses Room with Guava ListenableFuture integration.
