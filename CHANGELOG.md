@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.7.2] - 2026-12-09
+
+### Changed
+
+- `WhoopProvider.disconnect` and `GarminProvider.disconnect` now return
+  `Future<VendorDisconnectOutcome>` instead of `Future<void>`. Existing
+  `await provider.disconnect(id)` calls are unaffected; a class that
+  implements or overrides either provider must update its signature.
+
 ### Added
 
 - `WhoopProvider.disconnect` and `GarminProvider.disconnect` take an optional
