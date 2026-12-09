@@ -1293,9 +1293,15 @@ class GarminProvider {
   ///
   /// [scope] defaults to [VendorDisconnectScope.all], which removes the whole
   /// connection. [VendorDisconnectScope.device] unbinds only this device.
+  ///
+  /// [deviceId] is sent as `device_id`. wear-service needs it for a
+  /// device-scoped disconnect from a caller authenticated with an API key
+  /// (it answers 400 without it); a caller signing with a device proof is
+  /// identified by the proof and can leave it out.
   Future<VendorDisconnectOutcome> disconnect(
     String userId, {
     VendorDisconnectScope scope = VendorDisconnectScope.all,
+    String? deviceId,
   }) async {
     final uri = Uri.parse(
       '$_apiBase/garmin/oauth/disconnect',
@@ -1304,6 +1310,7 @@ class GarminProvider {
         'user_id': userId,
         'app_id': appId,
         'scope': scope.name,
+        if (deviceId != null && deviceId.isNotEmpty) 'device_id': deviceId,
       },
     );
 

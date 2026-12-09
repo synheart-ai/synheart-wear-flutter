@@ -22,6 +22,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `scope`: `VendorDisconnectScope.all` (the default, removes the whole
   connection) or `VendorDisconnectScope.device` (unbinds only this device).
   A device-scoped disconnect returns `VendorDisconnectOutcome.deviceUnbound`.
+- `disconnect` takes an optional `deviceId`, sent as `device_id`. The wear
+  service requires it for a device-scoped disconnect from a caller that
+  authenticates with an API key; without it that request fails with `400`.
 
 ### Fixed
 
