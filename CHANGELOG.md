@@ -7,6 +7,51 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.7.2] - 2026-12-09
+
+### Changed
+
+- `WhoopProvider.disconnect` and `GarminProvider.disconnect` now return
+  `Future<VendorDisconnectOutcome>` instead of `Future<void>`. Existing
+  `await provider.disconnect(id)` calls are unaffected; a class that
+  implements or overrides either provider must update its signature.
+
+### Added
+
+- `WhoopProvider.disconnect` and `GarminProvider.disconnect` take an optional
+  `scope`: `VendorDisconnectScope.all` (the default, removes the whole
+  connection) or `VendorDisconnectScope.device` (unbinds only this device).
+  A device-scoped disconnect returns `VendorDisconnectOutcome.deviceUnbound`.
+- `disconnect` takes an optional `deviceId`, sent as `device_id`. The wear
+  service requires it for a device-scoped disconnect from a caller that
+  authenticates with an API key; without it that request fails with `400`.
+
+### Fixed
+
+- **A failed WHOOP or Garmin disconnect no longer looks like success.**
+  `WhoopProvider.disconnect` and `GarminProvider.disconnect` now accept the
+  wear service's documented outcomes, `200` (disconnected), `202`
+  (`revocation_pending`) and `404` (`connection not found`, already
+  disconnected), and return them as a `VendorDisconnectOutcome`. Any other
+  response, including a gateway `404` for a missing route, throws a
+  `VendorDisconnectException` with the HTTP status and keeps the stored user
+  id, because the connection may still exist on the server. Before, `404` and
+  `202` were failures, and the thrown `Exception` carried only the response
+  body, so a caller could not tell "already gone" from "refused".
+- `WhoopProvider.disconnect` now clears the stored user id on success, as
+  `GarminProvider.disconnect` already did.
+- A failed WHOOP data fetch (recovery, sleep, workouts, cycles) now throws
+  an `Exception` whose message carries the HTTP status, for example
+  `WHOOP sleep fetch failed (status=404): ...`, so a caller can tell a
+  missing connection from a transient failure. Before, the message was the
+  bare response body.
+- **WHOOP range reads no longer drop all data when the newest record is
+  more than 24 hours old.** `fetchRecovery`, `fetchSleep`, `fetchWorkouts`
+  and `fetchCycles` threw "WHOOP data is stale" and discarded the whole
+  response, so a 45-day backfill returned nothing until the latest sleep was
+  scored. They now log a warning and return the records. The freshness check
+  right after connecting still reports stale data.
+
 ## [0.7.1] - 2026-11-25
 
 ### Fixed
