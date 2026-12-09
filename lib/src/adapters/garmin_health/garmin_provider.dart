@@ -6,6 +6,7 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../../core/logger.dart';
 import '../../core/models.dart' show WearMetrics;
+import '../vendor_disconnect.dart';
 import '../wear_request_signer.dart';
 
 /// Garmin Cloud Provider for Synheart Wear SDK
@@ -1285,19 +1286,43 @@ class GarminProvider {
     return jsonDecode(res.body);
   }
 
-  /// Disconnect Garmin integration (x-app-id and x-api-key sent).
-  Future<void> disconnect(String userId) async {
+  /// Disconnects the Garmin integration and clears the stored user id.
+  ///
+  /// Returns how the service accepted it. Throws [VendorDisconnectException]
+  /// when it did not, leaving the stored user id in place.
+  ///
+  /// [scope] defaults to [VendorDisconnectScope.all], which removes the whole
+  /// connection. [VendorDisconnectScope.device] unbinds only this device.
+  Future<VendorDisconnectOutcome> disconnect(
+    String userId, {
+    VendorDisconnectScope scope = VendorDisconnectScope.all,
+  }) async {
     final uri = Uri.parse(
       '$_apiBase/garmin/oauth/disconnect',
-    ).replace(queryParameters: {'user_id': userId, 'app_id': appId});
+    ).replace(
+      queryParameters: {
+        'user_id': userId,
+        'app_id': appId,
+        'scope': scope.name,
+      },
+    );
 
-    final res =
-        await http.delete(uri, headers: await _requestHeaders('DELETE', uri));
-    if (res.statusCode != 200) {
-      throw Exception('Failed to disconnect: ${res.body}');
+    final res = await http.delete(
+      uri,
+      headers: await _requestHeaders('DELETE', uri),
+    );
+    final outcome = vendorDisconnectOutcome(res.statusCode, res.body);
+    if (outcome == null) {
+      logWarning('Garmin disconnect refused: status=${res.statusCode}');
+      throw VendorDisconnectException(
+        vendor: 'garmin',
+        statusCode: res.statusCode,
+        body: res.body,
+      );
     }
 
     // Clear local storage
     await clearUserId();
+    return outcome;
   }
 }

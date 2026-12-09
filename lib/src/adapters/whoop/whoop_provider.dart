@@ -5,6 +5,7 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../../core/logger.dart';
 import '../../core/models.dart' show WearMetrics;
+import '../vendor_disconnect.dart';
 import '../wear_request_signer.dart';
 
 /// Provider for Whoop cloud API integration
@@ -742,12 +743,18 @@ class WhoopProvider {
         'WHOOP data fetch failed: type=$type status=${res.statusCode} '
         'body=$snippet',
       );
-      throw Exception(res.body);
+      // Carry the status so callers can tell a missing connection (404)
+      // from a transient failure without parsing the body.
+      throw Exception(
+        'WHOOP $type fetch failed (status=${res.statusCode}): $snippet',
+      );
     }
     final data = jsonDecode(res.body);
 
-    // Validate data freshness
-    _validateDataFreshness(data, 'WHOOP $type fetch');
+    // A range read returns history, so old data is not an error: warn only.
+    // Throwing here discarded every record whenever the newest one was over
+    // 24 hours old (for example before last night's sleep is scored).
+    _validateDataFreshness(data, 'WHOOP $type fetch', throwIfStale: false);
 
     return data;
   }
@@ -1081,8 +1088,13 @@ class WhoopProvider {
     return null;
   }
 
-  /// Validate data freshness (within 24 hours)
-  void _validateDataFreshness(Map<String, dynamic> response, String context) {
+  /// Validate data freshness (within 24 hours). Throws when the newest record
+  /// is older than that, unless [throwIfStale] is false (then it only warns).
+  void _validateDataFreshness(
+    Map<String, dynamic> response,
+    String context, {
+    bool throwIfStale = true,
+  }) {
     final latestTimestamp = _extractLatestTimestamp(response);
 
     if (latestTimestamp == null) {
@@ -1102,7 +1114,8 @@ class WhoopProvider {
           'WHOOP data is stale (${absoluteAge.inHours} hours old). '
           'Please check if your wearable device is connected to get latest data.';
       logWarning('$context: $errorMessage');
-      throw Exception(errorMessage);
+      if (throwIfStale) throw Exception(errorMessage);
+      return;
     }
 
     if (isFutureData) {
@@ -1115,15 +1128,42 @@ class WhoopProvider {
     }
   }
 
-  /// Disconnect WHOOP integration (x-app-id and x-api-key sent).
-  Future<void> disconnect(String userId) async {
+  /// Disconnects the WHOOP integration and clears the stored user id.
+  ///
+  /// Returns how the service accepted it. Throws [VendorDisconnectException]
+  /// when it did not, leaving the stored user id in place: the connection may
+  /// still exist on the server.
+  ///
+  /// [scope] defaults to [VendorDisconnectScope.all], which removes the whole
+  /// connection. [VendorDisconnectScope.device] unbinds only this device.
+  Future<VendorDisconnectOutcome> disconnect(
+    String userId, {
+    VendorDisconnectScope scope = VendorDisconnectScope.all,
+  }) async {
     final uri = Uri.parse(
       '$_apiBase/whoop/oauth/disconnect',
-    ).replace(queryParameters: {'user_id': userId, 'app_id': appId});
+    ).replace(
+      queryParameters: {
+        'user_id': userId,
+        'app_id': appId,
+        'scope': scope.name,
+      },
+    );
     final res = await http.delete(
       uri,
       headers: await _requestHeaders('DELETE', uri),
     );
-    if (res.statusCode != 200) throw Exception(res.body);
+    final outcome = vendorDisconnectOutcome(res.statusCode, res.body);
+    if (outcome == null) {
+      logWarning('[AUTH] WHOOP disconnect refused: status=${res.statusCode}');
+      throw VendorDisconnectException(
+        vendor: 'whoop',
+        statusCode: res.statusCode,
+        body: res.body,
+      );
+    }
+    logInfo('[AUTH] WHOOP disconnect: ${outcome.name}');
+    await clearUserId();
+    return outcome;
   }
 }
