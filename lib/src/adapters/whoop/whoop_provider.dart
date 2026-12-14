@@ -5,6 +5,7 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../../core/logger.dart';
 import '../../core/models.dart' show WearMetrics;
+import '../vendor_connections.dart';
 import '../vendor_disconnect.dart';
 import '../wear_request_signer.dart';
 
@@ -1172,5 +1173,49 @@ class WhoopProvider {
     logInfo('[AUTH] WHOOP disconnect: ${outcome.name}');
     await clearUserId();
     return outcome;
+  }
+
+  /// Lists the user's vendor connections (`GET /connections`), every vendor
+  /// included.
+  ///
+  /// A caller that signs with a device proof only sees the connections this
+  /// device completed the vendor authorization for. Returns an empty list
+  /// when there are none, or when no user id is known.
+  ///
+  /// Throws [VendorConnectionsException] when the service does not answer
+  /// 200.
+  Future<List<VendorConnection>> listConnections({String? userId}) async {
+    final effectiveUserId = userId ?? this.userId;
+    if (effectiveUserId == null || effectiveUserId.isEmpty) return const [];
+    final uri = Uri.parse('$_apiBase/connections').replace(
+      queryParameters: {'app_id': appId, 'user_id': effectiveUserId},
+    );
+    final res = await http.get(uri, headers: await _requestHeaders('GET', uri));
+    if (res.statusCode != 200) {
+      logWarning('WHOOP list connections failed: status=${res.statusCode}');
+    }
+    return parseVendorConnections(res.statusCode, res.body);
+  }
+
+  /// Lists the devices bound to the user's WHOOP connection
+  /// (`GET /connections/whoop/devices`).
+  ///
+  /// Returns null when there is no connection, or when this device is not
+  /// bound to it (a connection made before devices were bound, or from
+  /// another device); the service answers both cases the same way. Also null
+  /// when no user id is known.
+  ///
+  /// Throws [VendorConnectionsException] for any other failure.
+  Future<VendorConnectionDevices?> listDevices({String? userId}) async {
+    final effectiveUserId = userId ?? this.userId;
+    if (effectiveUserId == null || effectiveUserId.isEmpty) return null;
+    final uri = Uri.parse('$_apiBase/connections/whoop/devices').replace(
+      queryParameters: {'app_id': appId, 'user_id': effectiveUserId},
+    );
+    final res = await http.get(uri, headers: await _requestHeaders('GET', uri));
+    if (res.statusCode != 200 && res.statusCode != 404) {
+      logWarning('WHOOP list devices failed: status=${res.statusCode}');
+    }
+    return parseVendorConnectionDevices(res.statusCode, res.body);
   }
 }

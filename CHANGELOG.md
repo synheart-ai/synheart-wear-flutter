@@ -7,6 +7,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- `WhoopProvider.listConnections` and `GarminProvider.listConnections` list
+  the user's vendor connections (`GET /connections`) as `VendorConnection`s,
+  each with a `VendorConnectionStatus`: `active`, `revoked`, `transferred`, or
+  `unknown` for a status this version does not know. A caller that signs with
+  a device proof only sees connections that device completed.
+- `WhoopProvider.listDevices` and `GarminProvider.listDevices` list the
+  devices bound to the user's connection (`GET /connections/{vendor}/devices`)
+  as `VendorConnectionDevices`. Each `VendorBoundDevice` has its platform, when
+  it was bound, and `current` for the requesting device. They return `null`
+  for `404 connection not found`, which the service also answers when this
+  device is not bound to the connection.
+- `VendorConnectionsException` for any other failed reply.
+
 ## [0.7.2] - 2026-12-09
 
 ### Changed
