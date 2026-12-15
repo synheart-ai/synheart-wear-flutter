@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- When `signRequest` returns no headers (no signature could be made), the
+  WHOOP, Garmin, Fitbit and Oura providers now send the default app
+  credentials. Before, the request went out with no authentication headers.
+
 ### Added
 
 - `WhoopProvider.listConnections` and `GarminProvider.listConnections` list
