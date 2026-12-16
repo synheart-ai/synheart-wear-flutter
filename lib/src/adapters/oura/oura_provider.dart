@@ -402,9 +402,8 @@ class OuraProvider {
   }
 
   /// Headers for a request, using [signRequest] when provided and falling back
-  /// to [_baseHeaders] when there is no signer or it returns no headers.
-  /// [bodyBytes] must be the exact bytes sent as the request body (null for
-  /// requests without a body).
+  /// to [_baseHeaders] otherwise. [bodyBytes] must be the exact bytes sent as
+  /// the request body (null for requests without a body).
   Future<Map<String, String>> _requestHeaders(
     String method,
     Uri url, {
@@ -415,15 +414,9 @@ class OuraProvider {
       'Accept': 'application/json',
       'Content-Type': 'application/json',
     };
-    final signed = await signRequest!(
-      method: method,
-      url: url,
-      bodyBytes: bodyBytes,
+    headers.addAll(
+      await signRequest!(method: method, url: url, bodyBytes: bodyBytes),
     );
-    // No signature available (e.g. the device is not registered yet): send
-    // the app credentials rather than a request with no auth at all.
-    if (signed.isEmpty) return _baseHeaders();
-    headers.addAll(signed);
     return headers;
   }
 
