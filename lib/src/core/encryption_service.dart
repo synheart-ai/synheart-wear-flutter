@@ -21,6 +21,9 @@ class SecureCacheKeyStore implements CacheKeyStore {
   static const _name = 'synheart_wear_cache_key_v2';
 
   static const _storage = FlutterSecureStorage(
+    // On Android the store is shared with the host app. From version 10 the
+    // plugin's default clears all of it when one call fails.
+    aOptions: AndroidOptions(resetOnError: false),
     iOptions: IOSOptions(
       accessibility: KeychainAccessibility.first_unlock_this_device,
     ),

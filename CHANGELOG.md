@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.7.4] - 2026-12-25
+
+### Fixed
+
+- Android: a failed read or write of the cache key could clear everything the
+  host app keeps in `flutter_secure_storage` 10 or later, whose default is to
+  reset the shared store on an error. The stored data is now kept, and the
+  session is not cached.
+
 ## [0.7.3] - 2026-12-16
 
 ### Added
